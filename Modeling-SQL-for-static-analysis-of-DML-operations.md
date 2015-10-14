@@ -122,6 +122,12 @@ FROM Products AS Product
 WHERE Product.Name LIKE 'Apple %'
 ```
 
+#### Operation V
+This example shows the capture of an (presumably expensive) intermediate calculation being cached for the benefit of two update operations.
+```sql
+...
+```
+
 # Guarded Operations
 The system statically analyzes and extends any Operations with any necessary runtime assertions to enforce the invariants.
 #### Operation I
@@ -244,4 +250,18 @@ COMMIT
 ```
 
 #### Operation V
-This example shows the capture of an intermediate calculation.
+The group by/aggregation embedded in the Operation is traced through to realize the potential violation.  Also, the calculation of the intermediate value is proven to be unaffected by either of the subsequent changes applied to the source data, so it can be reused when asserting the invariants.
+```sql
+SET XACT_ABORT ON
+BEGIN TRAN
+
+-- Operation
+...
+
+-- Asserting INVARIANT ...
+
+
+-- NO MORE POTENTIAL VIOLATIONS
+
+COMMIT
+```
