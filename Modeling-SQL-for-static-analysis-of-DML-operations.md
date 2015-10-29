@@ -53,10 +53,11 @@ HAVING COUNT(0) < 50
 ```sql
 ;WITH CategoryDescendants AS (
     SELECT
-         NULL                       AS CategoryId
+         ParentCategory.CategoryId  AS CategoryId
         ,Category.Id                AS SubcategoryId
     FROM
         Categories AS Category
+    WHERE ParentCategory.CategoryId IS NULL
     UNION ALL
     SELECT
          ParentCategory.CategoryId  AS CategoryId
@@ -189,10 +190,11 @@ IF EXISTS(
 -- Asserting INVARIANT C
 ;WITH CategoryDescendants AS (
     SELECT
-         NULL                       AS CategoryId
+         ParentCategory.CategoryId  AS CategoryId
         ,Category.Id                AS SubcategoryId
     FROM
         Categories AS Category
+    WHERE ParentCategory.CategoryId IS NULL
     UNION ALL
     SELECT
          ParentCategory.CategoryId  AS CategoryId
