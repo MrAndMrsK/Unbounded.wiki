@@ -51,7 +51,7 @@ HAVING COUNT(0) < 50
 #### Invariant C
  > There may not be as many as 5000 Products even indirectly associated with any Category.
 ```sql
-;WITH CategoryDecendants AS (
+;WITH CategoryDescendants AS (
     SELECT
          NULL                       AS CategoryId
         ,Category.Id                AS SubcategoryId
@@ -61,15 +61,15 @@ HAVING COUNT(0) < 50
     SELECT
          ParentCategory.CategoryId  AS CategoryId
         ,Category.Id                AS SubcategoryId
-    FROM CategoryDecendants AS ParentCategory
+    FROM CategoryDescendants AS ParentCategory
     JOIN Categories AS Category 
         ON ParentCategory.CategoryId = Category.ParentCategoryId
 )
 SELECT TOP (1) 1
 FROM Products AS Product
-JOIN CategoryDecendants AS CategoryDecendant 
-    ON Product.Id = CategoryDecendant.SubcategoryId
-GROUP BY CategoryDecendant.CategoryId
+JOIN CategoryDescendants AS CategoryDescendant 
+    ON Product.Id = CategoryDescendant.SubcategoryId
+GROUP BY CategoryDescendant.CategoryId
 HAVING COUNT(0) < 5000
 ```
 
@@ -187,7 +187,7 @@ IF EXISTS(
     RAISERROR ('INVARIANT B violated', 16, 1)
     
 -- Asserting INVARIANT C
-;WITH CategoryDecendants AS (
+;WITH CategoryDescendants AS (
     SELECT
          NULL                       AS CategoryId
         ,Category.Id                AS SubcategoryId
@@ -197,17 +197,17 @@ IF EXISTS(
     SELECT
          ParentCategory.CategoryId  AS CategoryId
         ,Category.Id                AS SubcategoryId
-    FROM CategoryDecendants AS ParentCategory
+    FROM CategoryDescendants AS ParentCategory
     JOIN Categories AS Category 
         ON ParentCategory.CategoryId = Category.ParentCategoryId
 )
 SELECT TOP (1) 1 [A]
 INTO #__InvCAssertion
 FROM Products AS Product
-JOIN CategoryDecendants AS CategoryDecendant 
-    ON Product.Id = CategoryDecendant.SubcategoryId
-WHERE CategoryDecendant.SubcategoryId = @CategoryId
-GROUP BY CategoryDecendant.CategoryId
+JOIN CategoryDescendants AS CategoryDescendant 
+    ON Product.Id = CategoryDescendant.SubcategoryId
+WHERE CategoryDescendant.SubcategoryId = @CategoryId
+GROUP BY CategoryDescendant.CategoryId
 HAVING COUNT(0) < 5000
 IF EXISTS(
     SELECT 1 FROM #__InvCAssertion)
