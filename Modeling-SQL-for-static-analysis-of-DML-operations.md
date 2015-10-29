@@ -126,7 +126,48 @@ WHERE Product.Name LIKE 'Apple %'
 #### Operation V
 This example shows the capture of an (presumably expensive) intermediate calculation being cached for the benefit of two update operations.
 ```sql
-...
+DECLARE @DeepCategories TABLE (
+     Id INT NOT NULL PRIMARY KEY
+    ,RowNum INT NOT NULL)
+
+;WITH CategoryDescendants AS (
+    SELECT
+         ParentCategory.CategoryId  AS CategoryId
+        ,Category.Id                AS SubcategoryId
+        ,0                          AS Level
+    FROM
+        Categories AS Category
+    WHERE ParentCategory.CategoryId IS NULL
+    UNION ALL
+    SELECT
+         ParentCategory.CategoryId  AS CategoryId
+        ,Category.Id                AS SubcategoryId
+        ,Level + 1                  AS Level
+    FROM CategoryDescendants AS ParentCategory
+    JOIN Categories AS Category 
+        ON ParentCategory.CategoryId = Category.ParentCategoryId
+)
+INSERT INTO @DeepCategories
+SELECT 
+     SubcategoryId AS Id
+    ,ROW_NUMBER() OVER (ORDER BY SubcategoryId) AS RowNum
+FROM CategoryDescendants
+WHERE 5 < Level
+GROUP BY SubcategoryId
+
+UPDATE Category SET
+    Name = Name + '*'
+FROM @DeepCategories AS DeepCategory
+JOIN Categories AS Category 
+    ON Category.Id = DeepCategory.Id
+WHERE
+    10 <= RowNum AND RowNum < 20
+    
+UPDATE Product SET
+    Name = Name + '*'
+FROM @DeepCategories AS DeepCategory
+JOIN Products AS Product 
+    ON Product.CategoryId = DeepCategory.Id
 ```
 
 # Guarded Operations
@@ -252,18 +293,56 @@ COMMIT
 ```
 
 #### Operation V
-The group by/aggregation embedded in the Operation is traced through to realize the potential violation.  Also, the calculation of the intermediate value is proven to be unaffected by either of the subsequent changes applied to the source data, so it can be reused when asserting the invariants.
+~~The group by/aggregation embedded in the Operation is traced through to realize the potential violation.  Also, the calculation of the intermediate value is proven to be unaffected by either of the subsequent changes applied to the source data, so it can be reused when asserting the invariants.~~  So far, this example is not complex enough.  It illustrates a lack of violations being possible (somewhat interesting) but I would like to show a non-trivial use of an intermediate table-variable and aggregation to result in a possible violation.
 ```sql
 SET XACT_ABORT ON
 BEGIN TRAN
 
 -- Operation
-...
+DECLARE @DeepCategories TABLE (
+     Id INT NOT NULL PRIMARY KEY
+    ,RowNum INT NOT NULL)
 
--- Asserting INVARIANT ...
+;WITH CategoryDescendants AS (
+    SELECT
+         ParentCategory.CategoryId  AS CategoryId
+        ,Category.Id                AS SubcategoryId
+        ,0                          AS Level
+    FROM
+        Categories AS Category
+    WHERE ParentCategory.CategoryId IS NULL
+    UNION ALL
+    SELECT
+         ParentCategory.CategoryId  AS CategoryId
+        ,Category.Id                AS SubcategoryId
+        ,Level + 1                  AS Level
+    FROM CategoryDescendants AS ParentCategory
+    JOIN Categories AS Category 
+        ON ParentCategory.CategoryId = Category.ParentCategoryId
+)
+INSERT INTO @DeepCategories
+SELECT 
+     SubcategoryId AS Id
+    ,ROW_NUMBER() OVER (ORDER BY SubcategoryId) AS RowNum
+FROM CategoryDescendants
+WHERE 5 < Level
+GROUP BY SubcategoryId
 
+UPDATE Category SET
+    Name = Name + '*'
+FROM @DeepCategories AS DeepCategory
+JOIN Categories AS Category 
+    ON Category.Id = DeepCategory.Id
+WHERE
+    10 <= RowNum AND RowNum < 20
+    
+UPDATE Product SET
+    Name = Name + '*'
+FROM @DeepCategories AS DeepCategory
+JOIN Products AS Product 
+    ON Product.CategoryId = DeepCategory.Id
 
--- NO MORE POTENTIAL VIOLATIONS
+-- NO POTENTIAL VIOLATIONS
 
 COMMIT
 ```
